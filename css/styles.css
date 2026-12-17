@@ -602,6 +602,13 @@ progress::-moz-progress-bar {
   font-size: 0.875rem;
 }
 
+.app-footer a {
+  margin-left: 0.25rem;
+  color: #1d4ed8;
+  font-weight: 500;
+  text-underline-offset: 2px;
+}
+
 /* Diálogos */
 
 .dialog {
