@@ -160,6 +160,26 @@ export function moveCard(board, id, toColumn, toIndex, { now = new Date().toISOS
   return { ...board, cards };
 }
 
+// Move o card para logo antes de `beforeId` na coluna de destino (null = fim
+// da coluna). É o que o arrastar e soltar usa: apontar o vizinho pelo id, e
+// não por índice, mantém a posição certa mesmo com o filtro de tag
+// escondendo parte dos cards. Se nada muda, devolve o mesmo quadro.
+export function moveCardBefore(board, id, toColumn, beforeId = null, options) {
+  if (!findColumn(toColumn)) throw new ValidationError(`Coluna desconhecida: ${toColumn}.`);
+  indexOfCard(board, id);
+
+  let toIndex;
+  if (beforeId !== null) {
+    const target = board.cards.filter((c) => c.column === toColumn && c.id !== id);
+    toIndex = target.findIndex((c) => c.id === beforeId);
+    if (toIndex === -1) throw new ValidationError('O card de referência não está na coluna de destino.');
+  }
+
+  const next = moveCard(board, id, toColumn, toIndex, options);
+  const unchanged = next.cards.every((c, i) => c.id === board.cards[i].id && c.column === board.cards[i].column);
+  return unchanged ? board : next;
+}
+
 export function getAdjacentColumn(columnId, direction) {
   const index = COLUMNS.findIndex((column) => column.id === columnId);
   if (index === -1) return null;

@@ -116,11 +116,22 @@
 
     <template id="card-template">
       <li class="card-item">
-        <article class="card">
-          <span class="tag" data-role="tag"></span>
+        <article class="card" draggable="true">
+          <div class="card-top">
+            <span class="tag" data-role="tag"></span>
+            <!-- Alça para arrastar no toque. Decorativa para leitores de tela:
+                 pelo teclado, os botões de mover fazem o mesmo. -->
+            <span class="drag-handle" aria-hidden="true" title="Arraste para mover">
+              <svg class="icon" viewBox="0 0 24 24">
+                <circle cx="9" cy="6" r="1.5" /><circle cx="15" cy="6" r="1.5" />
+                <circle cx="9" cy="12" r="1.5" /><circle cx="15" cy="12" r="1.5" />
+                <circle cx="9" cy="18" r="1.5" /><circle cx="15" cy="18" r="1.5" />
+              </svg>
+            </span>
+          </div>
           <h3 class="card-title" data-role="title"></h3>
           <p class="card-notes" data-role="notes"></p>
-          <a class="card-link" data-role="link" target="_blank" rel="noopener noreferrer">
+          <a class="card-link" data-role="link" target="_blank" rel="noopener noreferrer" draggable="false">
             Abrir curso<span class="sr-only" data-role="link-label"></span>
             <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true">
               <path d="M14 4h6v6M10 14 20 4M19 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5" />

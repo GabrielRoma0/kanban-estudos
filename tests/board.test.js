@@ -15,6 +15,7 @@ import {
   getColumnCards,
   importBoard,
   moveCard,
+  moveCardBefore,
   removeCard,
   shiftCard,
   updateCard,
@@ -136,6 +137,46 @@ describe('moveCard', () => {
   it('recusa coluna ou card desconhecidos', () => {
     assert.throws(() => moveCard(board, 'a', 'feito'), /Coluna desconhecida/);
     assert.throws(() => moveCard(board, 'zzz', 'dominei'), /não encontrado/);
+  });
+});
+
+describe('moveCardBefore (arrastar e soltar)', () => {
+  const board = createBoard([
+    card('a', 'quero', 'python'),
+    card('b', 'quero', 'sql'),
+    card('c', 'estudando', 'python'),
+    card('d', 'estudando', 'sql'),
+    card('e', 'estudando', 'python'),
+  ]);
+
+  it('solta antes de um card de outra coluna', () => {
+    const next = moveCardBefore(board, 'a', 'estudando', 'd');
+    assert.deepEqual(ids(next, 'estudando'), ['c', 'a', 'd', 'e']);
+    assert.deepEqual(ids(next, 'quero'), ['b']);
+  });
+
+  it('sem vizinho, solta no fim da coluna', () => {
+    assert.deepEqual(ids(moveCardBefore(board, 'a', 'estudando', null), 'estudando'), ['c', 'd', 'e', 'a']);
+  });
+
+  it('reordena na mesma coluna', () => {
+    assert.deepEqual(ids(moveCardBefore(board, 'e', 'estudando', 'c'), 'estudando'), ['e', 'c', 'd']);
+  });
+
+  it('com filtro, a posição segue o card visível apontado', () => {
+    // Filtro em Python: na coluna "estudando" aparecem só c e e. Soltar
+    // antes de "e" deve cair entre d (escondido) e e.
+    const next = moveCardBefore(board, 'a', 'estudando', 'e');
+    assert.deepEqual(ids(next, 'estudando'), ['c', 'd', 'a', 'e']);
+  });
+
+  it('soltar no mesmo lugar devolve o mesmo quadro', () => {
+    assert.equal(moveCardBefore(board, 'c', 'estudando', 'd'), board);
+    assert.equal(moveCardBefore(board, 'e', 'estudando', null), board);
+  });
+
+  it('recusa vizinho que não está na coluna de destino', () => {
+    assert.throws(() => moveCardBefore(board, 'a', 'estudando', 'b'), /referência/);
   });
 });
 

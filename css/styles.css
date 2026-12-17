@@ -369,7 +369,8 @@ progress::-moz-progress-bar {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 1.25rem;
-  align-items: start;
+  /* Colunas com a altura da mais alta: o espaço vazio também recebe o card solto. */
+  align-items: stretch;
   max-width: 82rem;
   margin: 0 auto;
   padding: 0 1.5rem 2rem;
@@ -453,6 +454,86 @@ progress::-moz-progress-bar {
   border-left: 4px solid var(--tag, var(--border));
   border-radius: var(--radius-sm);
   box-shadow: var(--shadow-card);
+}
+
+.card[draggable='true'] {
+  cursor: grab;
+}
+
+.card-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+/* Área de toque de 44px, mas visualmente discreta. */
+.drag-handle {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  margin: -0.75rem -0.625rem -0.75rem 0;
+  border-radius: var(--radius-sm);
+  color: #8c959f;
+  cursor: grab;
+  touch-action: none; /* o dedo arrasta o card em vez de rolar a página */
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.drag-handle .icon {
+  fill: currentColor;
+  stroke: none;
+}
+
+.card:hover .drag-handle {
+  color: var(--text-muted);
+}
+
+/* Arrastando */
+
+.is-dragging,
+.is-dragging * {
+  cursor: grabbing !important;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.card.dragging {
+  opacity: 0.4;
+}
+
+.column {
+  position: relative;
+}
+
+.column.drop-target {
+  outline: 2px dashed var(--focus);
+  outline-offset: -2px;
+}
+
+.drop-indicator {
+  position: absolute;
+  left: 0.875rem;
+  right: 0.875rem;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--focus);
+  pointer-events: none;
+}
+
+.drag-ghost {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 50;
+  margin: 0;
+  pointer-events: none;
+  box-shadow: 0 12px 28px rgb(16 24 40 / 25%);
+  transform-origin: center;
+  opacity: 0.95;
 }
 
 .tag {

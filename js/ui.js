@@ -16,6 +16,7 @@ import {
   getAdjacentColumn,
   getCard,
   getColumnCards,
+  moveCardBefore,
   removeCard,
   shiftCard,
   updateCard,
@@ -414,6 +415,239 @@ function setFilter(tagId) {
   announce(label ? `Mostrando ${n} ${n === 1 ? 'card' : 'cards'} de ${label}.` : `Mostrando todos os ${n} cards.`);
 }
 
+// ---------- Arrastar e soltar ----------
+//
+// Dois caminhos levam ao mesmo resultado:
+//   - mouse: drag and drop nativo do HTML5 (o card inteiro é draggable);
+//   - toque/caneta: pointer events na alça do card, com um "fantasma" que
+//     segue o dedo e rolagem automática perto das bordas da tela.
+// Os dois calculam o destino com updateDropTarget e terminam em finishDrop.
+
+const DRAG_TYPE = 'application/x-kanban-card';
+const DRAG_THRESHOLD = 6; // px antes de considerar que o toque virou arrasto
+const SCROLL_EDGE = 72; // px da borda da tela que disparam a rolagem automática
+
+const drag = {
+  id: null,
+  mode: null, // 'native' | 'pointer'
+  target: null, // { column, beforeId }
+  pointer: null, // { id, startX, startY, article, handle }
+  ghost: null,
+  offsetX: 0,
+  offsetY: 0,
+  lastX: 0,
+  lastY: 0,
+  raf: 0,
+};
+
+const indicator = document.createElement('div');
+indicator.className = 'drop-indicator';
+indicator.setAttribute('aria-hidden', 'true');
+
+function articleOf(id) {
+  return els.board.querySelector(`[data-card-id="${CSS.escape(id)}"]`);
+}
+
+function beginDrag(id, mode) {
+  drag.id = id;
+  drag.mode = mode;
+  document.body.classList.add('is-dragging');
+  // No drag nativo, o navegador tira a "foto" do card logo depois do
+  // dragstart; esperar um tique evita que a foto saia transparente.
+  setTimeout(() => articleOf(id)?.classList.add('dragging'), 0);
+}
+
+// Descobre a coluna e o card antes do qual o card arrastado vai cair,
+// comparando a posição vertical do ponteiro com o meio de cada card.
+function updateDropTarget(section, clientY) {
+  if (!section) {
+    clearDropTarget();
+    return;
+  }
+  const columnId = section.dataset.column;
+  const col = columnEls[columnId];
+  const items = [...col.list.children].filter((li) => li.querySelector('.card')?.dataset.cardId !== drag.id);
+
+  let before = null;
+  for (const li of items) {
+    const rect = li.getBoundingClientRect();
+    if (clientY < rect.top + rect.height / 2) {
+      before = li;
+      break;
+    }
+  }
+  const beforeId = before ? before.querySelector('.card').dataset.cardId : null;
+
+  drag.target = { column: columnId, beforeId };
+  for (const c of Object.values(columnEls)) c.section.classList.toggle('drop-target', c === col);
+
+  // O indicador é posicionado por cima do layout (absolute), para não
+  // empurrar os cards e fazer o alvo "tremer" enquanto o ponteiro anda.
+  const sectionTop = section.getBoundingClientRect().top;
+  let y;
+  if (before) y = before.getBoundingClientRect().top - 8;
+  else if (items.length > 0) y = items[items.length - 1].getBoundingClientRect().bottom + 4;
+  else y = col.empty.getBoundingClientRect().top - 2;
+  indicator.style.top = `${Math.round(y - sectionTop)}px`;
+  if (indicator.parentElement !== section) section.append(indicator);
+}
+
+function clearDropTarget() {
+  drag.target = null;
+  indicator.remove();
+  for (const c of Object.values(columnEls)) c.section.classList.remove('drop-target');
+}
+
+function cleanupDrag() {
+  clearDropTarget();
+  cancelAnimationFrame(drag.raf);
+  drag.ghost?.remove();
+  if (drag.id) articleOf(drag.id)?.classList.remove('dragging');
+  document.body.classList.remove('is-dragging');
+  Object.assign(drag, { id: null, mode: null, target: null, pointer: null, ghost: null, raf: 0 });
+}
+
+function finishDrop() {
+  const { id, target } = drag;
+  cleanupDrag();
+  if (!id || !target) return;
+
+  const before = getCard(state.board, id);
+  const next = moveCardBefore(state.board, id, target.column, target.beforeId);
+  if (next === state.board) return;
+
+  const columnTitle = findColumn(target.column).title;
+  commit(next, {
+    message:
+      before.column === target.column
+        ? `"${before.title}" reposicionado em ${columnTitle}.`
+        : `"${before.title}" movido para ${columnTitle}.`,
+  });
+}
+
+// --- Mouse: drag and drop nativo ---
+
+function onDragStart(event) {
+  // No Android, segurar a alça também pode disparar o drag nativo; quem
+  // manda nesse caso é o arrasto por toque que já começou.
+  if (drag.pointer) {
+    event.preventDefault();
+    return;
+  }
+  const article = event.target.closest?.('.card');
+  if (!article) return;
+  event.dataTransfer.effectAllowed = 'move';
+  event.dataTransfer.setData(DRAG_TYPE, article.dataset.cardId);
+  beginDrag(article.dataset.cardId, 'native');
+}
+
+function onDragOver(event) {
+  // Ignora o que não é card deste quadro (arquivos, textos arrastados).
+  if (drag.mode !== 'native') return;
+  const section = event.target.closest('.column');
+  if (!section) {
+    clearDropTarget();
+    return;
+  }
+  event.preventDefault();
+  event.dataTransfer.dropEffect = 'move';
+  updateDropTarget(section, event.clientY);
+}
+
+function onDragLeave(event) {
+  if (drag.mode === 'native' && !els.board.contains(event.relatedTarget)) clearDropTarget();
+}
+
+function onDrop(event) {
+  if (drag.mode !== 'native') return;
+  event.preventDefault();
+  finishDrop();
+}
+
+function onDragEnd() {
+  // Solto fora de uma coluna, ou cancelado com Esc.
+  if (drag.mode === 'native') cleanupDrag();
+}
+
+// --- Toque e caneta: pointer events ---
+
+function onPointerDown(event) {
+  if (event.pointerType === 'mouse' || !event.isPrimary || drag.mode) return;
+  const handle = event.target.closest('.drag-handle');
+  if (!handle) return;
+  event.preventDefault();
+  const article = handle.closest('.card');
+  drag.pointer = { id: event.pointerId, startX: event.clientX, startY: event.clientY, article, handle };
+  try {
+    handle.setPointerCapture(event.pointerId);
+  } catch {
+    // Sem captura o arrasto ainda funciona enquanto o dedo estiver na tela.
+  }
+}
+
+function onPointerMove(event) {
+  const p = drag.pointer;
+  if (!p || event.pointerId !== p.id) return;
+  drag.lastX = event.clientX;
+  drag.lastY = event.clientY;
+
+  if (!drag.mode) {
+    if (Math.hypot(event.clientX - p.startX, event.clientY - p.startY) < DRAG_THRESHOLD) return;
+    beginDrag(p.article.dataset.cardId, 'pointer');
+    createGhost(p.article, p.startX, p.startY);
+    drag.raf = requestAnimationFrame(autoScroll);
+  }
+  event.preventDefault();
+  moveGhost(event.clientX, event.clientY);
+  hitTest(event.clientX, event.clientY);
+}
+
+function onPointerUp(event) {
+  if (!drag.pointer || event.pointerId !== drag.pointer.id) return;
+  if (drag.mode === 'pointer') finishDrop();
+  else cleanupDrag();
+}
+
+function onPointerCancel(event) {
+  if (drag.pointer && event.pointerId === drag.pointer.id) cleanupDrag();
+}
+
+function createGhost(article, startX, startY) {
+  const rect = article.getBoundingClientRect();
+  const ghost = article.cloneNode(true);
+  ghost.classList.add('drag-ghost');
+  ghost.removeAttribute('data-card-id');
+  ghost.setAttribute('aria-hidden', 'true');
+  ghost.style.width = `${rect.width}px`;
+  drag.offsetX = startX - rect.left;
+  drag.offsetY = startY - rect.top;
+  document.body.append(ghost);
+  drag.ghost = ghost;
+}
+
+function moveGhost(x, y) {
+  drag.ghost.style.transform = `translate(${x - drag.offsetX}px, ${y - drag.offsetY}px) rotate(2deg)`;
+}
+
+function hitTest(x, y) {
+  const element = document.elementFromPoint(x, y);
+  updateDropTarget(element?.closest('.column') ?? null, y);
+}
+
+// No celular as colunas ficam empilhadas: segurar o card perto da borda de
+// baixo (ou de cima) rola a página para alcançar as outras colunas.
+function autoScroll() {
+  if (drag.mode !== 'pointer') return;
+  let dy = 0;
+  if (drag.lastY < SCROLL_EDGE) dy = -Math.ceil((SCROLL_EDGE - drag.lastY) / 4);
+  else if (drag.lastY > window.innerHeight - SCROLL_EDGE) dy = Math.ceil((drag.lastY - (window.innerHeight - SCROLL_EDGE)) / 4);
+  if (dy !== 0) {
+    window.scrollBy(0, dy);
+    hitTest(drag.lastX, drag.lastY);
+  }
+  drag.raf = requestAnimationFrame(autoScroll);
+}
+
 // ---------- Eventos ----------
 
 function bindEvents() {
@@ -439,6 +673,21 @@ function bindEvents() {
         openConfirmDelete(id, button);
         break;
     }
+  });
+
+  els.board.addEventListener('dragstart', onDragStart);
+  els.board.addEventListener('dragover', onDragOver);
+  els.board.addEventListener('dragleave', onDragLeave);
+  els.board.addEventListener('drop', onDrop);
+  els.board.addEventListener('dragend', onDragEnd);
+
+  els.board.addEventListener('pointerdown', onPointerDown);
+  els.board.addEventListener('pointermove', onPointerMove);
+  els.board.addEventListener('pointerup', onPointerUp);
+  els.board.addEventListener('pointercancel', onPointerCancel);
+  // Segurar a alça no Android abriria o menu de contexto.
+  els.board.addEventListener('contextmenu', (event) => {
+    if (event.target.closest('.drag-handle')) event.preventDefault();
   });
 
   els.filters.addEventListener('click', (event) => {
