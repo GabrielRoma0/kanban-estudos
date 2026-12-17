@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"
+    />
+    <title>Kanban de estudos</title>
+    <meta name="description" content="Kanban para organizar cursos: o que quero aprender, o que estou estudando e o que já dominei." />
+    <meta name="theme-color" content="#f6f7f9" />
+    <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" />
+    <link rel="stylesheet" href="css/styles.css" />
+    <script src="js/load-check.js" defer></script>
+    <script type="module" src="js/ui.js"></script>
+  </head>
+  <body>
+    <a class="skip-link" href="#board">Pular para o quadro</a>
+
+    <div id="load-error" class="load-error" role="alert" hidden>
+      <h2>O quadro não carregou</h2>
+      <p id="load-error-text"></p>
+    </div>
+
+    <header class="app-header">
+      <div class="app-title">
+        <h1>Kanban de estudos</h1>
+        <p>Cursos que quero fazer, estou fazendo e já domino.</p>
+      </div>
+      <div class="app-actions">
+        <button type="button" id="new-card" class="btn btn-primary">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+          Novo card
+        </button>
+      </div>
+    </header>
+
+    <div id="notice" class="notice" role="status" hidden>
+      <p id="notice-text"></p>
+      <button type="button" id="notice-close" class="icon-btn" aria-label="Fechar aviso">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12" /></svg>
+      </button>
+    </div>
+
+    <section class="toolbar" aria-label="Filtro e progresso">
+      <div class="filters">
+        <span id="filter-label" class="toolbar-label">Tecnologia</span>
+        <div id="filters" class="filter-list" role="group" aria-labelledby="filter-label"></div>
+      </div>
+      <div class="progress">
+        <div class="progress-head">
+          <span id="progress-title" class="toolbar-label">Progresso geral</span>
+          <span id="progress-text" class="progress-text"></span>
+        </div>
+        <progress id="progress-bar" max="100" value="0" aria-labelledby="progress-title" aria-describedby="progress-text"></progress>
+      </div>
+    </section>
+
+    <main id="board" class="board" tabindex="-1"></main>
+
+    <footer class="app-footer">
+      <p>Os dados ficam salvos só neste navegador.</p>
+    </footer>
+
+    <div id="live" class="sr-only" aria-live="polite" aria-atomic="true"></div>
+
+    <dialog id="card-dialog" class="dialog" aria-labelledby="card-dialog-title">
+      <form id="card-form" novalidate>
+        <div class="dialog-head">
+          <h2 id="card-dialog-title">Novo card</h2>
+          <button type="button" class="icon-btn" data-close aria-label="Fechar">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12" /></svg>
+          </button>
+        </div>
+
+        <div class="field">
+          <label for="f-title">Título</label>
+          <input id="f-title" name="title" type="text" maxlength="120" autocomplete="off" required />
+        </div>
+        <div class="field">
+          <label for="f-tag">Tecnologia</label>
+          <select id="f-tag" name="tag" required>
+            <option value="">Escolha uma tecnologia</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="f-url">Link do curso <span class="optional">(opcional)</span></label>
+          <input id="f-url" name="url" type="url" inputmode="url" placeholder="https://" autocomplete="off" />
+        </div>
+        <div class="field">
+          <label for="f-notes">Notas <span class="optional">(opcional)</span></label>
+          <textarea id="f-notes" name="notes" rows="4" maxlength="2000"></textarea>
+        </div>
+
+        <p id="form-error" class="form-error" role="alert"></p>
+
+        <div class="dialog-actions">
+          <button type="button" class="btn btn-secondary" data-close>Cancelar</button>
+          <button type="submit" class="btn btn-primary">Salvar</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="confirm-dialog" class="dialog dialog-small" aria-labelledby="confirm-title" aria-describedby="confirm-text">
+      <h2 id="confirm-title">Excluir card?</h2>
+      <p id="confirm-text"></p>
+      <div class="dialog-actions">
+        <button type="button" class="btn btn-secondary" data-close autofocus>Cancelar</button>
+        <button type="button" id="confirm-delete" class="btn btn-danger">Excluir</button>
+      </div>
+    </dialog>
+
+    <template id="card-template">
+      <li class="card-item">
+        <article class="card">
+          <span class="tag" data-role="tag"></span>
+          <h3 class="card-title" data-role="title"></h3>
+          <p class="card-notes" data-role="notes"></p>
+          <a class="card-link" data-role="link" target="_blank" rel="noopener noreferrer">
+            Abrir curso<span class="sr-only" data-role="link-label"></span>
+            <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M14 4h6v6M10 14 20 4M19 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5" />
+            </svg>
+          </a>
+          <div class="card-actions">
+            <div class="move-actions">
+              <button type="button" class="icon-btn move-btn" data-action="prev">
+                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6" /></svg>
+              </button>
+              <button type="button" class="icon-btn move-btn" data-action="next">
+                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6" /></svg>
+              </button>
+            </div>
+            <div class="edit-actions">
+              <button type="button" class="icon-btn" data-action="edit">
+                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M12 20h9M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z" />
+                </svg>
+              </button>
+              <button type="button" class="icon-btn icon-btn-danger" data-action="delete">
+                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6" />
+                </svg>
+              </button>
+            </div>
+          </div>
+        </article>
+      </li>
+    </template>
+  </body>
+</html>

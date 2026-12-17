@@ -15,9 +15,9 @@ export const COLUMNS = Object.freeze([
 export const TAGS = Object.freeze([
   Object.freeze({ id: 'python', label: 'Python', color: '#1D4ED8' }),
   Object.freeze({ id: 'sql', label: 'SQL', color: '#0F766E' }),
-  Object.freeze({ id: 'aws', label: 'AWS', color: '#C2410C' }),
+  Object.freeze({ id: 'aws', label: 'AWS', color: '#B33A0A' }),
   Object.freeze({ id: 'ia', label: 'IA', color: '#7C3AED' }),
-  Object.freeze({ id: 'apis', label: 'APIs', color: '#15803D' }),
+  Object.freeze({ id: 'apis', label: 'APIs', color: '#166534' }),
   Object.freeze({ id: 'ingles', label: 'Inglês', color: '#BE123C' }),
 ]);
 
@@ -26,10 +26,13 @@ export const LIMITS = Object.freeze({ title: 120, notes: 2000, url: 2048, cards:
 const DONE_COLUMN = 'dominei';
 const FIRST_COLUMN = COLUMNS[0].id;
 
+// `field` diz qual campo do formulário causou o erro, para a interface
+// marcar e focar o campo certo.
 export class ValidationError extends Error {
-  constructor(message) {
+  constructor(message, field = null) {
     super(message);
     this.name = 'ValidationError';
+    this.field = field;
   }
 }
 
@@ -84,18 +87,18 @@ export function normalizeCardInput(input = {}) {
   const notes = String(input.notes ?? '').trim();
   const tag = resolveTag(input.tag);
 
-  if (!title) throw new ValidationError('Informe um título para o card.');
+  if (!title) throw new ValidationError('Informe um título para o card.', 'title');
   if (title.length > LIMITS.title) {
-    throw new ValidationError(`O título pode ter no máximo ${LIMITS.title} caracteres.`);
+    throw new ValidationError(`O título pode ter no máximo ${LIMITS.title} caracteres.`, 'title');
   }
   if (!tag) {
-    throw new ValidationError(`Escolha uma tecnologia: ${TAGS.map((t) => t.label).join(', ')}.`);
+    throw new ValidationError(`Escolha uma tecnologia: ${TAGS.map((t) => t.label).join(', ')}.`, 'tag');
   }
   if (url && !isValidUrl(url)) {
-    throw new ValidationError('O link do curso precisa começar com http:// ou https://.');
+    throw new ValidationError('O link do curso precisa começar com http:// ou https://.', 'url');
   }
   if (notes.length > LIMITS.notes) {
-    throw new ValidationError(`As notas podem ter no máximo ${LIMITS.notes} caracteres.`);
+    throw new ValidationError(`As notas podem ter no máximo ${LIMITS.notes} caracteres.`, 'notes');
   }
 
   return { title, tag: tag.id, url, notes };

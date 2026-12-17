@@ -54,6 +54,21 @@ describe('createCard', () => {
     assert.throws(() => createCard({ title: 'Rust', tag: 'rust' }), /Escolha uma tecnologia/);
   });
 
+  it('informa qual campo está inválido', () => {
+    const fieldOf = (input) => {
+      try {
+        createCard(input);
+      } catch (error) {
+        return error.field;
+      }
+      return null;
+    };
+    assert.equal(fieldOf({ title: '', tag: 'ia' }), 'title');
+    assert.equal(fieldOf({ title: 'X', tag: '' }), 'tag');
+    assert.equal(fieldOf({ title: 'X', tag: 'ia', url: 'ftp://x' }), 'url');
+    assert.equal(fieldOf({ title: 'X', tag: 'ia', notes: 'a'.repeat(2001) }), 'notes');
+  });
+
   it('recusa links que não são http(s)', () => {
     assert.throws(() => createCard({ title: 'X', tag: 'ia', url: 'javascript:alert(1)' }), /http/);
     assert.throws(() => createCard({ title: 'X', tag: 'ia', url: 'curso.com' }), /http/);
