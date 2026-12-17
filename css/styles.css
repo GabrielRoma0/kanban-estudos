@@ -633,6 +633,25 @@ progress::-moz-progress-bar {
   color: var(--text-muted);
 }
 
+.message-details {
+  margin: 0.75rem 0 0;
+  padding: 0.75rem 0.75rem 0.75rem 2rem;
+  max-height: 12rem;
+  overflow-y: auto;
+  background: #fdecec;
+  border-radius: var(--radius-sm);
+  color: #7f1d1d;
+  font-size: 0.875rem;
+}
+
+.message-details:empty {
+  display: none;
+}
+
+.message-details li + li {
+  margin-top: 0.25rem;
+}
+
 .dialog-head {
   display: flex;
   align-items: center;
@@ -729,9 +748,16 @@ progress::-moz-progress-bar {
     font-size: 1.5rem;
   }
 
-  .app-actions,
-  .app-actions .btn {
+  /* "Novo card" ocupa a linha de cima; exportar e importar dividem a de baixo. */
+  .app-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
     width: 100%;
+  }
+
+  #new-card {
+    grid-column: 1 / -1;
+    order: -1;
   }
 
   .toolbar,

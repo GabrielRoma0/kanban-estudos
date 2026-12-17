@@ -295,6 +295,11 @@ describe('exportar e importar', () => {
     });
   }
 
+  it('recusa arquivo grande demais antes de converter', () => {
+    const huge = `{"cards": [], "x": "${'a'.repeat(1_000_001)}"}`;
+    assert.throws(() => importBoard(huge), /grande demais/);
+  });
+
   it('lista todos os problemas encontrados', () => {
     const text = JSON.stringify({ cards: [{ title: '', tag: 'ia' }, { title: 'X', tag: 'go' }, 'texto'] });
     assert.throws(() => importBoard(text), (error) => {

@@ -5,17 +5,21 @@
 
 import {
   COLUMNS,
+  ImportError,
+  LIMITS,
   TAGS,
   ValidationError,
   addCard,
   calculateProgress,
   countByColumn,
+  exportBoard,
   createCard,
   findColumn,
   findTag,
   getAdjacentColumn,
   getCard,
   getColumnCards,
+  importBoard,
   moveCardBefore,
   removeCard,
   shiftCard,
@@ -30,7 +34,7 @@ const state = {
   board: null,
   tag: null, // filtro ativo (id da tag) ou null para todas
   editingId: null,
-  deletingId: null,
+  onConfirm: null, // ação do botão de confirmar no diálogo de confirmação
   opener: null, // elemento que abriu o diálogo, para devolver o foco
 };
 
@@ -58,8 +62,16 @@ const els = {
     notes: $('#f-notes'),
   },
   confirmDialog: $('#confirm-dialog'),
+  confirmTitle: $('#confirm-title'),
   confirmText: $('#confirm-text'),
-  confirmDelete: $('#confirm-delete'),
+  confirmOk: $('#confirm-ok'),
+  messageDialog: $('#message-dialog'),
+  messageTitle: $('#message-title'),
+  messageText: $('#message-text'),
+  messageDetails: $('#message-details'),
+  exportButton: $('#export-board'),
+  importButton: $('#import-board'),
+  importFile: $('#import-file'),
   cardTemplate: $('#card-template'),
 };
 
@@ -369,17 +381,46 @@ function clearFormError() {
   }
 }
 
-function openConfirmDelete(id, opener) {
-  const card = getCard(state.board, id);
-  if (!card) return;
-  state.deletingId = id;
+// Diálogo de confirmação genérico: usado para excluir card e para importar.
+function openConfirm({ title, text, confirmLabel, onConfirm }, opener) {
+  els.confirmTitle.textContent = title;
+  els.confirmText.textContent = text;
+  els.confirmOk.textContent = confirmLabel;
+  state.onConfirm = onConfirm;
   state.opener = opener;
-  els.confirmText.textContent = `"${card.title}" será removido do quadro. Essa ação não pode ser desfeita.`;
   els.confirmDialog.showModal();
 }
 
-function confirmDelete() {
-  const card = getCard(state.board, state.deletingId);
+function openMessage({ title, text, details = [] }, opener) {
+  els.messageTitle.textContent = title;
+  els.messageText.textContent = text;
+  els.messageDetails.replaceChildren(
+    ...details.map((detail) => {
+      const li = document.createElement('li');
+      li.textContent = detail;
+      return li;
+    }),
+  );
+  state.opener = opener;
+  els.messageDialog.showModal();
+}
+
+function openConfirmDelete(id, opener) {
+  const card = getCard(state.board, id);
+  if (!card) return;
+  openConfirm(
+    {
+      title: 'Excluir card?',
+      text: `"${card.title}" será removido do quadro. Essa ação não pode ser desfeita.`,
+      confirmLabel: 'Excluir',
+      onConfirm: () => deleteCard(card.id),
+    },
+    opener,
+  );
+}
+
+function deleteCard(id) {
+  const card = getCard(state.board, id);
   if (!card) return;
 
   // Depois de excluir, o foco vai para o card vizinho da mesma coluna, ou
@@ -402,9 +443,81 @@ function closeDialog(dialog, { restoreFocus = true } = {}) {
 
 function onDialogClose() {
   state.editingId = null;
-  state.deletingId = null;
+  state.onConfirm = null;
   if (state.opener?.isConnected) state.opener.focus();
   state.opener = null;
+}
+
+// ---------- Exportar e importar ----------
+
+function localDate(date = new Date()) {
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
+function exportToFile() {
+  const blob = new Blob([exportBoard(state.board)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `kanban-estudos-${localDate()}.json`;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  // Dá tempo do navegador iniciar o download antes de liberar a memória.
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  const n = state.board.cards.length;
+  announce(`Quadro exportado com ${n} ${n === 1 ? 'card' : 'cards'}.`);
+}
+
+function showImportError(error) {
+  const details = error instanceof ImportError ? error.details : [];
+  const many = details.length > 1;
+  openMessage(
+    {
+      title: 'Não foi possível importar',
+      text: `${many ? `O arquivo tem ${details.length} problemas.` : error.message} Nada foi alterado no seu quadro.`,
+      details: many ? details : [],
+    },
+    els.importButton,
+  );
+}
+
+async function importFromFile(file) {
+  if (!file) return;
+
+  // Checa o tamanho antes de ler, para não carregar um arquivo enorme.
+  if (file.size > LIMITS.importBytes) {
+    showImportError(new ImportError('O arquivo é grande demais para ser um backup deste quadro (máximo de 1 MB).'));
+    return;
+  }
+
+  let imported;
+  try {
+    imported = importBoard(await file.text());
+  } catch (error) {
+    if (error instanceof ImportError) showImportError(error);
+    else showImportError(new ImportError('Não foi possível ler o arquivo.'));
+    return;
+  }
+
+  const current = state.board.cards.length;
+  const next = imported.cards.length;
+  openConfirm(
+    {
+      title: 'Substituir o quadro?',
+      text:
+        `Os ${current} ${current === 1 ? 'card atual' : 'cards atuais'} serão trocados pelos ` +
+        `${next} ${next === 1 ? 'card' : 'cards'} de "${file.name}". ` +
+        'Se quiser guardar o quadro atual, exporte antes.',
+      confirmLabel: 'Substituir',
+      onConfirm: () => {
+        closeDialog(els.confirmDialog);
+        commit(imported, { message: `Quadro importado com ${next} ${next === 1 ? 'card' : 'cards'}.` });
+      },
+    },
+    els.importButton,
+  );
 }
 
 function setFilter(tagId) {
@@ -697,9 +810,18 @@ function bindEvents() {
   });
 
   els.cardForm.addEventListener('submit', submitCardForm);
-  els.confirmDelete.addEventListener('click', confirmDelete);
+  els.confirmOk.addEventListener('click', () => state.onConfirm?.());
 
-  for (const dialog of [els.cardDialog, els.confirmDialog]) {
+  els.exportButton.addEventListener('click', exportToFile);
+  els.importButton.addEventListener('click', () => els.importFile.click());
+  els.importFile.addEventListener('change', () => {
+    const [file] = els.importFile.files;
+    // Limpar o valor permite escolher o mesmo arquivo de novo depois.
+    els.importFile.value = '';
+    importFromFile(file);
+  });
+
+  for (const dialog of [els.cardDialog, els.confirmDialog, els.messageDialog]) {
     dialog.addEventListener('close', onDialogClose);
     for (const button of dialog.querySelectorAll('[data-close]')) {
       button.addEventListener('click', () => closeDialog(dialog));

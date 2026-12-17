@@ -21,7 +21,9 @@ export const TAGS = Object.freeze([
   Object.freeze({ id: 'ingles', label: 'Inglês', color: '#BE123C' }),
 ]);
 
-export const LIMITS = Object.freeze({ title: 120, notes: 2000, url: 2048, cards: 1000 });
+// importBytes: um quadro com 1000 cards cheios fica bem abaixo de 1 MB; o
+// limite só barra arquivos que claramente não são um backup deste app.
+export const LIMITS = Object.freeze({ title: 120, notes: 2000, url: 2048, cards: 1000, importBytes: 1_000_000 });
 
 const DONE_COLUMN = 'dominei';
 const FIRST_COLUMN = COLUMNS[0].id;
@@ -309,6 +311,9 @@ export function parseBoardData(data, { now = new Date().toISOString(), makeId = 
 export function importBoard(text, options) {
   if (typeof text !== 'string' || !text.trim()) {
     throw new ImportError('O arquivo está vazio.');
+  }
+  if (text.length > LIMITS.importBytes) {
+    throw new ImportError('O arquivo é grande demais para ser um backup deste quadro (máximo de 1 MB).');
   }
   let data;
   try {

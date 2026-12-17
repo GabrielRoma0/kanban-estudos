@@ -32,6 +32,20 @@
         <p>Cursos que quero fazer, estou fazendo e já domino.</p>
       </div>
       <div class="app-actions">
+        <button type="button" id="export-board" class="btn btn-secondary">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 4v11M7 10l5 5 5-5M5 20h14" />
+          </svg>
+          Exportar
+        </button>
+        <button type="button" id="import-board" class="btn btn-secondary">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 15V4M7 9l5-5 5 5M5 20h14" />
+          </svg>
+          Importar
+        </button>
+        <!-- O input de arquivo fica escondido; o botão "Importar" abre o seletor. -->
+        <input type="file" id="import-file" accept=".json,application/json" hidden />
         <button type="button" id="new-card" class="btn btn-primary">
           <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
           Novo card
@@ -105,12 +119,22 @@
       </form>
     </dialog>
 
+    <!-- Confirmação reaproveitada por "excluir card" e "importar quadro". -->
     <dialog id="confirm-dialog" class="dialog dialog-small" aria-labelledby="confirm-title" aria-describedby="confirm-text">
-      <h2 id="confirm-title">Excluir card?</h2>
+      <h2 id="confirm-title"></h2>
       <p id="confirm-text"></p>
       <div class="dialog-actions">
         <button type="button" class="btn btn-secondary" data-close autofocus>Cancelar</button>
-        <button type="button" id="confirm-delete" class="btn btn-danger">Excluir</button>
+        <button type="button" id="confirm-ok" class="btn btn-danger"></button>
+      </div>
+    </dialog>
+
+    <dialog id="message-dialog" class="dialog dialog-small" aria-labelledby="message-title" aria-describedby="message-text">
+      <h2 id="message-title"></h2>
+      <p id="message-text"></p>
+      <ul id="message-details" class="message-details"></ul>
+      <div class="dialog-actions">
+        <button type="button" class="btn btn-primary" data-close autofocus>Entendi</button>
       </div>
     </dialog>
 
