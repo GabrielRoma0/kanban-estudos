@@ -25,7 +25,7 @@ import {
   shiftCard,
   updateCard,
 } from './board.js';
-import { createSeedBoard } from './seed.js';
+import { MIGRATIONS, createSeedBoard } from './seed.js';
 import { getDefaultStorage, loadInitialBoard, saveBoard } from './storage.js';
 
 const storage = getDefaultStorage();
@@ -81,7 +81,7 @@ const filterButtons = new Map();
 init();
 
 function init() {
-  const { board, status } = loadInitialBoard(createSeedBoard, storage);
+  const { board, status } = loadInitialBoard(createSeedBoard, storage, MIGRATIONS);
   state.board = board;
 
   buildColumns();

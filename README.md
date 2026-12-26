@@ -20,11 +20,11 @@ Quadro Kanban para organizar cursos em três colunas: **Quero aprender**, **Estu
   - **mouse:** arrastar e soltar (drag and drop nativo do HTML5);
   - **toque:** arrastar pela alça do card, com rolagem automática da página no celular;
   - **teclado:** botões "mover para a coluna anterior/seguinte" em cada card.
-- Filtrar por tecnologia (Python, SQL, AWS, IA, APIs, Inglês). Cada tag tem uma cor fixa, que aparece na borda do card.
+- Filtrar por tecnologia (Python, SQL, AWS, IA, APIs, Inglês, Deploy). Cada tag tem uma cor fixa, que aparece na borda do card.
 - Ver o progresso: a porcentagem de cards em "Dominei", geral ou da tecnologia filtrada.
 - Exportar o quadro em JSON e importar de volta, para backup. O arquivo importado é validado antes, e os erros aparecem card a card.
 
-No primeiro acesso o quadro já vem com 9 cursos em "Quero aprender".
+No primeiro acesso o quadro já vem com 14 cursos em "Quero aprender".
 
 ## Como rodar
 
@@ -53,12 +53,12 @@ Abrir o `index.html` direto do disco não funciona no Chrome nem no Edge: os nav
 ├── js/
 │   ├── board.js        regras do quadro: funções puras, sem DOM e sem localStorage
 │   ├── storage.js      leitura e gravação no localStorage
-│   ├── seed.js         os 9 cursos iniciais
+│   ├── seed.js         os 14 cursos iniciais e a migração de quadros antigos
 │   ├── ui.js           interface: desenho, formulários, arrastar e soltar, exportar/importar
 │   └── load-check.js   aviso para quando os módulos não carregam (file://)
 ├── tests/
 │   ├── board.test.js   mover, filtrar, progresso, exportar/importar e validação
-│   └── storage.test.js persistência, primeiro acesso e dados corrompidos
+│   └── storage.test.js persistência, primeiro acesso, migração e dados corrompidos
 ├── docs/               prints usados neste README
 └── favicon.svg
 ```
@@ -75,6 +75,7 @@ Abrir o `index.html` direto do disco não funciona no Chrome nem no Edge: os nav
 
 **Persistência à prova de falhas.**
 - Os dados iniciais só entram no primeiro acesso: se você apagar todos os cards, eles não voltam.
+- Cursos novos chegam a quem já tem um quadro por uma migração, que roda uma única vez. Ela só acrescenta, guarda antes uma cópia em `kanban-estudos:v1:antes-da-migracao` e não grava nada se algo falhar.
 - Se os dados salvos estiverem corrompidos, o app guarda uma cópia numa chave de backup antes de recomeçar, e avisa.
 - Se o navegador não deixar gravar (modo privado, armazenamento cheio), o app avisa em vez de travar.
 
