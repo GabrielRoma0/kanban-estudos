@@ -19,6 +19,7 @@ export const TAGS = Object.freeze([
   Object.freeze({ id: 'ia', label: 'IA', color: '#7C3AED' }),
   Object.freeze({ id: 'apis', label: 'APIs', color: '#166534' }),
   Object.freeze({ id: 'ingles', label: 'Inglês', color: '#BE123C' }),
+  Object.freeze({ id: 'deploy', label: 'Deploy', color: '#A21CAF' }),
 ]);
 
 // importBytes: um quadro com 1000 cards cheios fica bem abaixo de 1 MB; o
